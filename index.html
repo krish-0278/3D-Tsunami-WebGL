@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Tsunami &amp; Coastal Wave Surge Simulator</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container" aria-label="3D Tsunami Simulation Viewport"></div>
+
+  <!-- Projected 3D Labels Overlay -->
+  <div id="labels-layer" aria-hidden="true"></div>
+
+  <!-- Top Header & Status Pill -->
+  <header class="hud-header">
+    <div class="brand">
+      <div class="brand-dot" id="status-dot"></div>
+      <div>
+        <h1>Tsunami &amp; Coastal Surge Simulator</h1>
+        <p class="subtitle">Bathymetric Shoaling, Seawall Defense &amp; Inundation Physics</p>
+      </div>
+    </div>
+    <div class="header-badges">
+      <div class="status-pill" id="sim-phase-pill">
+        <span class="pill-label">PHASE</span>
+        <span class="pill-value" id="sim-phase-text">Calm Sea / Ready</span>
+      </div>
+      <div class="status-pill">
+        <span class="pill-label">ELAPSED</span>
+        <span class="pill-value mono" id="sim-time-text">00:00.0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left Control Panel -->
+  <aside class="hud-panel controls-panel" aria-label="Simulation Controls">
+    <div class="panel-header">
+      <h2>Simulation Controls</h2>
+      <span class="badge-chip" id="mag-class-chip">M 8.5 · Great</span>
+    </div>
+
+    <div class="button-row primary-actions">
+      <button id="btn-trigger" class="btn btn-primary" type="button">
+        <span class="btn-icon">&#9654;</span> Trigger Tsunami
+      </button>
+      <button id="btn-reset" class="btn btn-secondary" type="button">
+        Reset
+      </button>
+    </div>
+
+    <div class="button-row secondary-actions">
+      <button id="btn-pause" class="btn btn-outline" type="button">
+        Pause
+      </button>
+      <button id="btn-reset-camera" class="btn btn-outline" type="button">
+        Reset Camera
+      </button>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label-row">
+        <label for="slider-magnitude">Earthquake Magnitude</label>
+        <span class="value-readout mono" id="val-magnitude">8.5 Mw</span>
+      </div>
+      <input
+        id="slider-magnitude"
+        type="range"
+        min="6.5"
+        max="9.5"
+        step="0.1"
+        value="8.5"
+      />
+      <div class="range-ticks">
+        <span>6.5 Mw</span>
+        <span>8.0 Mw</span>
+        <span>9.5 Mw</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label-row">
+        <label for="slider-speed">Simulation Speed</label>
+        <span class="value-readout mono" id="val-speed">1.0x</span>
+      </div>
+      <input
+        id="slider-speed"
+        type="range"
+        min="0"
+        max="5"
+        step="0.1"
+        value="1.0"
+      />
+      <div class="range-ticks">
+        <span>0x</span>
+        <span>2.5x</span>
+        <span>5x</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label for="select-camera">Camera Viewpoint</label>
+      <select id="select-camera">
+        <option value="aerial" selected>Aerial Overview</option>
+        <option value="offshore">Offshore Origin</option>
+        <option value="beachfront">Beachfront</option>
+        <option value="town">Town Center</option>
+      </select>
+    </div>
+
+    <div class="toggle-list">
+      <label class="toggle-row" for="toggle-seawall">
+        <div>
+          <span class="toggle-title">Coastal Defense (Seawall)</span>
+          <span class="toggle-sub">7.5 m concrete barrier at beachfront</span>
+        </div>
+        <input id="toggle-seawall" type="checkbox" checked />
+        <span class="toggle-switch"></span>
+      </label>
+
+      <label class="toggle-row" for="toggle-bathymetry">
+        <div>
+          <span class="toggle-title">Bathymetry &amp; Labels</span>
+          <span class="toggle-sub">Depth contours, flood zones &amp; sensors</span>
+        </div>
+        <input id="toggle-bathymetry" type="checkbox" checked />
+        <span class="toggle-switch"></span>
+      </label>
+    </div>
+
+    <p class="interaction-hint">
+      Click any <strong>Sensor Buoy</strong> or <strong>Coastal Landmark</strong> in the 3D scene to inspect live telemetry &amp; focus camera. Drag to orbit, scroll to zoom.
+    </p>
+  </aside>
+
+  <!-- Right Telemetry & Info Card -->
+  <aside class="hud-panel telemetry-panel" aria-label="Live Telemetry and Landmark Info">
+    <div class="panel-header">
+      <div>
+        <span class="eyebrow" id="info-category">SELECTED TARGET</span>
+        <h2 id="info-title">Wave Front Telemetry</h2>
+      </div>
+      <span class="target-tag" id="info-tag">GLOBAL</span>
+    </div>
+
+    <p class="info-description" id="info-description">
+      Monitoring offshore fault propagation, continental shelf shoaling, and nearshore inundation dynamics.
+    </p>
+
+    <div class="metrics-grid">
+      <div class="metric-box">
+        <span class="metric-label">Wave Height</span>
+        <span class="metric-value mono" id="metric-height">0.00 m</span>
+      </div>
+      <div class="metric-box">
+        <span class="metric-label">Propagation Speed</span>
+        <span class="metric-value mono" id="metric-speed">0.0 km/h</span>
+      </div>
+      <div class="metric-box">
+        <span class="metric-label">Water Depth</span>
+        <span class="metric-value mono" id="metric-depth">42.0 m</span>
+      </div>
+      <div class="metric-box">
+        <span class="metric-label">Inundation Reach</span>
+        <span class="metric-value mono" id="metric-inundation">0.0 m</span>
+      </div>
+    </div>
+
+    <div class="impact-card">
+      <div class="impact-header">
+        <span class="impact-dot"></span>
+        <span>Impact &amp; Physical Insight</span>
+      </div>
+      <p id="info-impact">
+        As deep-water waves enter shallower coastal bathymetry, c = &radic;(g&middot;h) decreases, compressing wavelength and amplifying crest height via Green's Law.
+      </p>
+    </div>
+
+    <div class="quick-targets">
+      <span class="quick-label">Quick Focus:</span>
+      <div class="quick-chips" id="quick-target-chips"></div>
+    </div>
+  </aside>
+
+  <!-- Bottom Depth Legend -->
+  <footer class="depth-legend" id="depth-legend">
+    <span class="legend-title">Depth &amp; Surge</span>
+    <div class="legend-bar"></div>
+    <div class="legend-labels">
+      <span>-55 m Abyssal</span>
+      <span>-15 m Shelf</span>
+      <span>0 m Shore</span>
+      <span>+15 m High Ground</span>
+    </div>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
